@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import type {
   AppDatabaseState,
+  AttemptRecord,
+  ErrorBankItem,
   FoundationLesson,
   GrammarNoteItem,
   LessonProgressRecord,
   NavRouteId,
-  VocabItem,
+  VocabItem
 } from './types';
 import { INITIAL_VOCAB_BANK } from './content/foundationCurriculum';
 import {
@@ -14,17 +16,15 @@ import {
   createInitialDatabaseState,
   loadAppState,
   loadUiFontPreference,
-  saveAppState,
+  saveAppState
 } from './services/dbService';
-import {
-  generateDailyPlanForToday,
-  getTodayDateKey,
-} from './services/plannerEngine';
+import { clearAllSpeakingAudioBlobs } from './services/audioStorageService';
+import { generateDailyPlanForToday, getTodayDateKey } from './services/plannerEngine';
 import {
   isFirebaseConfigured,
   signInWithGoogle,
   signOutUser,
-  subscribeAuthState,
+  subscribeAuthState
 } from './services/firebaseClient';
 import {
   deleteAllUserFirestoreData,
@@ -32,7 +32,7 @@ import {
   markPendingSync,
   pullAndMergeFromFirestore,
   pushDiffToFirestore,
-  type SyncStatus,
+  type SyncStatus
 } from './services/syncService';
 import { Layout } from './components/Layout';
 import { PhaseStatusPlaceholder } from './components/PhaseStatusPlaceholder';
@@ -43,15 +43,22 @@ import { VocabularyNotebookPage } from './pages/VocabularyNotebookPage';
 import { GrammarNotebookPage } from './pages/GrammarNotebookPage';
 import { DailyPlannerPage } from './pages/DailyPlannerPage';
 import { SettingsAndDataPage } from './pages/SettingsAndDataPage';
+import { IeltsLearningPage } from './pages/IeltsLearningPage';
+import { ReadingPage } from './pages/ReadingPage';
+import { ListeningPage } from './pages/ListeningPage';
+import { WritingPage } from './pages/WritingPage';
+import { SpeakingPage } from './pages/SpeakingPage';
+import { PracticeLibraryPage } from './pages/PracticeLibraryPage';
+import { MockTestsPage } from './pages/MockTestsPage';
+import { StudyHistoryPage } from './pages/StudyHistoryPage';
 
 export function App() {
   const [state, setState] = useState<AppDatabaseState | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [activeRoute, setActiveRoute] = useState<NavRouteId>('dashboard');
-  const [activeLessonId, setActiveLessonId] = useState<string | undefined>(
-    undefined
-  );
+  const [activeLessonId, setActiveLessonId] = useState<string | undefined>(undefined);
+  const [activePracticeItemId, setActivePracticeItemId] = useState<string | undefined>(undefined);
 
   // Firebase Auth & Sync states
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -68,7 +75,7 @@ export function App() {
   useEffect(() => {
     loadUiFontPreference();
     loadAppState(INITIAL_VOCAB_BANK)
-      .then((loaded) => {
+      .then(loaded => {
         const todayKey = getTodayDateKey();
         if (!loaded.dailyPlans[todayKey]) {
           loaded.dailyPlans[todayKey] = generateDailyPlanForToday(loaded);
@@ -79,16 +86,14 @@ export function App() {
         setActiveLessonId(loaded.profile.lastLessonId);
         setLoading(false);
       })
-      .catch((err) => {
-        setLoadError(
-          err instanceof Error ? err.message : 'Không thể tải dữ liệu học tập.'
-        );
+      .catch(err => {
+        setLoadError(err instanceof Error ? err.message : 'Không thể tải dữ liệu học tập.');
         setLoading(false);
       });
   }, []);
 
   useEffect(() => {
-    const unsub = subscribeAuthState((user) => {
+    const unsub = subscribeAuthState(user => {
       setAuthUser(user);
       if (!isFirebaseConfigured()) {
         setSyncStatus('unconfigured');
@@ -119,11 +124,7 @@ export function App() {
     } catch (err) {
       markPendingSync(uid);
       setSyncStatus('error');
-      setSyncError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể đồng bộ với Cloud Firestore.'
-      );
+      setSyncError(err instanceof Error ? err.message : 'Không thể đồng bộ với Cloud Firestore.');
     }
   }, []);
 
@@ -176,11 +177,7 @@ export function App() {
         } catch (err) {
           markPendingSync(authUser.uid);
           setSyncStatus('error');
-          setSyncError(
-            err instanceof Error
-              ? err.message
-              : 'Lỗi đẩy thay đổi lên Firestore.'
-          );
+          setSyncError(err instanceof Error ? err.message : 'Lỗi đẩy thay đổi lên Firestore.');
         }
       }, 650);
     }
@@ -188,13 +185,7 @@ export function App() {
 
   if (loading) {
     return (
-      <div
-        style={{
-          padding: '48px',
-          textAlign: 'center',
-          color: 'var(--text-secondary)',
-        }}
-      >
+      <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)' }}>
         Đang tải hệ thống học tập cá nhân từ IndexedDB...
       </div>
     );
@@ -211,37 +202,32 @@ export function App() {
   }
 
   const todayKey = getTodayDateKey();
-  const todayPlan =
-    state.dailyPlans[todayKey] || generateDailyPlanForToday(state);
+  const todayPlan = state.dailyPlans[todayKey] || generateDailyPlanForToday(state);
 
-  const handleNavigate = (route: NavRouteId, lessonId?: string) => {
+  const handleNavigate = (route: NavRouteId, itemId?: string) => {
     setActiveRoute(route);
-    if (lessonId) setActiveLessonId(lessonId);
+    if (route === 'english-foundation' && itemId) setActiveLessonId(itemId);
+    else if (itemId) setActivePracticeItemId(itemId);
     commitState({
       ...state,
       profile: {
         ...state.profile,
         lastVisitedRoute: route,
-        lastLessonId: lessonId || state.profile.lastLessonId,
-      },
+        lastLessonId: route === 'english-foundation' && itemId ? itemId : state.profile.lastLessonId
+      }
     });
   };
 
-  const handleUpdateLessonProgress = (
-    lessonId: string,
-    record: LessonProgressRecord
-  ) => {
+  const handleUpdateLessonProgress = (lessonId: string, record: LessonProgressRecord) => {
     commitState({
       ...state,
-      lessonProgress: { ...state.lessonProgress, [lessonId]: record },
+      lessonProgress: { ...state.lessonProgress, [lessonId]: record }
     });
   };
 
   const handleSaveGrammarFromLesson = (lesson: FoundationLesson) => {
     if (!lesson.keyGrammarNote) return;
-    const exists = state.grammarNotebook.some(
-      (n) => n.topic === lesson.keyGrammarNote?.topic
-    );
+    const exists = state.grammarNotebook.some(n => n.topic === lesson.keyGrammarNote?.topic);
     if (exists) return;
     const now = new Date().toISOString();
     const note: GrammarNoteItem = {
@@ -256,20 +242,12 @@ export function App() {
       relatedErrorIds: [],
       reviewStatus: 'new',
       createdAt: now,
-      updatedAt: now,
+      updatedAt: now
     };
-    commitState({
-      ...state,
-      grammarNotebook: [note, ...state.grammarNotebook],
-    });
+    commitState({ ...state, grammarNotebook: [note, ...state.grammarNotebook] });
   };
 
-  const handleQuickSaveVocab = (
-    word: string,
-    meaningVi: string,
-    exampleSentence: string,
-    sourceTitle: string
-  ) => {
+  const handleQuickSaveVocab = (word: string, meaningVi: string, exampleSentence: string, sourceTitle: string) => {
     const now = new Date().toISOString();
     const newItem: VocabItem = {
       id: `voc_${Date.now()}`,
@@ -286,30 +264,50 @@ export function App() {
       paraphrases: [],
       topic: 'English Foundation',
       difficulty: state.profile.currentLevel,
-      originalSource: {
-        skill: 'English Foundation',
-        title: sourceTitle,
-        sentence: exampleSentence,
-        dateAdded: now.slice(0, 10),
-      },
+      originalSource: { skill: 'English Foundation', title: sourceTitle, sentence: exampleSentence, dateAdded: now.slice(0, 10) },
       status: 'new',
       intervalDays: 0,
       nextReviewAt: now,
-      reviewHistory: [],
+      reviewHistory: []
     };
     commitState({ ...state, vocabulary: [newItem, ...state.vocabulary] });
+  };
+
+  const handleSaveAttempt = (attempt: AttemptRecord) => {
+    commitState({
+      ...state,
+      attempts: [attempt, ...state.attempts]
+    });
+  };
+
+  const handleLogErrors = (incoming: ErrorBankItem[]) => {
+    const now = new Date().toISOString();
+    const nextBank = [...state.errorBank];
+    incoming.forEach(err => {
+      const idx = nextBank.findIndex(
+        e => e.evidence === err.evidence && e.correctAnswer === err.correctAnswer
+      );
+      if (idx >= 0) {
+        const existing = nextBank[idx];
+        nextBank[idx] = {
+          ...existing,
+          originalResponse: err.originalResponse,
+          repetitionCount: existing.repetitionCount + 1,
+          reviewStatus: 'repeated',
+          lastReviewAt: now,
+          nextReviewAt: now
+        };
+      } else {
+        nextBank.unshift(err);
+      }
+    });
+    commitState({ ...state, errorBank: nextBank });
   };
 
   const renderPage = () => {
     switch (activeRoute) {
       case 'dashboard':
-        return (
-          <DashboardPage
-            state={state}
-            todayPlan={todayPlan}
-            onNavigate={handleNavigate}
-          />
-        );
+        return <DashboardPage state={state} todayPlan={todayPlan} onNavigate={handleNavigate} />;
       case 'learning-path':
         return <LearningPathPage state={state} onNavigate={handleNavigate} />;
       case 'daily-plan':
@@ -318,18 +316,10 @@ export function App() {
           <DailyPlannerPage
             state={state}
             todayPlan={todayPlan}
-            onUpdatePlan={(plan) =>
-              commitState({
-                ...state,
-                dailyPlans: { ...state.dailyPlans, [plan.dateKey]: plan },
-              })
-            }
+            onUpdatePlan={plan => commitState({ ...state, dailyPlans: { ...state.dailyPlans, [plan.dateKey]: plan } })}
             onRegeneratePlan={() => {
               const fresh = generateDailyPlanForToday(state);
-              commitState({
-                ...state,
-                dailyPlans: { ...state.dailyPlans, [fresh.dateKey]: fresh },
-              });
+              commitState({ ...state, dailyPlans: { ...state.dailyPlans, [fresh.dateKey]: fresh } });
             }}
             onNavigate={handleNavigate}
           />
@@ -339,62 +329,78 @@ export function App() {
           <EnglishFoundationPage
             state={state}
             selectedLessonId={activeLessonId}
-            onSelectLesson={(id) => setActiveLessonId(id)}
+            onSelectLesson={id => setActiveLessonId(id)}
             onUpdateProgress={handleUpdateLessonProgress}
             onSaveGrammarNote={handleSaveGrammarFromLesson}
             onQuickSaveVocab={handleQuickSaveVocab}
           />
         );
+      case 'ielts-learning':
+        return <IeltsLearningPage onNavigate={route => handleNavigate(route)} />;
       case 'vocabulary-notebook':
         return (
           <VocabularyNotebookPage
             state={state}
-            onSaveVocabItem={(item) =>
-              commitState({ ...state, vocabulary: [item, ...state.vocabulary] })
-            }
-            onUpdateVocabItem={(item) =>
-              commitState({
-                ...state,
-                vocabulary: state.vocabulary.map((v) =>
-                  v.id === item.id ? item : v
-                ),
-              })
-            }
+            onSaveVocabItem={item => commitState({ ...state, vocabulary: [item, ...state.vocabulary] })}
+            onUpdateVocabItem={item => commitState({ ...state, vocabulary: state.vocabulary.map(v => (v.id === item.id ? item : v)) })}
           />
         );
       case 'grammar-notebook':
         return (
           <GrammarNotebookPage
             state={state}
-            onAddNote={(note) =>
-              commitState({
-                ...state,
-                grammarNotebook: [note, ...state.grammarNotebook],
-              })
-            }
-            onUpdateNote={(note) =>
-              commitState({
-                ...state,
-                grammarNotebook: state.grammarNotebook.map((g) =>
-                  g.id === note.id ? note : g
-                ),
-              })
-            }
+            onAddNote={note => commitState({ ...state, grammarNotebook: [note, ...state.grammarNotebook] })}
+            onUpdateNote={note => commitState({ ...state, grammarNotebook: state.grammarNotebook.map(g => (g.id === note.id ? note : g)) })}
           />
         );
+      case 'reading':
+        return (
+          <ReadingPage
+            state={state}
+            initialPassageId={activePracticeItemId}
+            onSaveAttempt={handleSaveAttempt}
+            onSaveVocab={item => commitState({ ...state, vocabulary: [item, ...state.vocabulary] })}
+            onLogErrors={handleLogErrors}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'listening':
+        return (
+          <ListeningPage
+            state={state}
+            initialListeningId={activePracticeItemId}
+            onSaveAttempt={handleSaveAttempt}
+            onSaveVocab={item => commitState({ ...state, vocabulary: [item, ...state.vocabulary] })}
+            onLogErrors={handleLogErrors}
+          />
+        );
+      case 'writing':
+        return (
+          <WritingPage
+            state={state}
+            initialPromptId={activePracticeItemId}
+            onSaveAttempt={handleSaveAttempt}
+          />
+        );
+      case 'speaking':
+        return (
+          <SpeakingPage
+            state={state}
+            initialTopicId={activePracticeItemId}
+            onSaveAttempt={handleSaveAttempt}
+          />
+        );
+      case 'practice-library':
+        return <PracticeLibraryPage onOpenPracticeItem={(route, itemId) => handleNavigate(route, itemId)} />;
+      case 'mock-tests':
+        return <MockTestsPage state={state} onOpenPracticeItem={(route, itemId) => handleNavigate(route, itemId)} />;
+      case 'study-history':
+        return <StudyHistoryPage state={state} />;
       case 'settings':
         return (
           <SettingsAndDataPage
             state={state}
-            authUser={
-              authUser
-                ? {
-                    uid: authUser.uid,
-                    email: authUser.email,
-                    displayName: authUser.displayName,
-                  }
-                : null
-            }
+            authUser={authUser ? { uid: authUser.uid, email: authUser.email, displayName: authUser.displayName } : null}
             syncStatus={syncStatus}
             lastSyncedAt={lastSyncedAt}
             syncError={syncError}
@@ -408,10 +414,10 @@ export function App() {
             onSyncNow={async () => {
               if (authUser) await performFullMergeSync(authUser.uid);
             }}
-            onUpdateProfile={(profile) => commitState({ ...state, profile })}
-            onReplaceState={(next) => commitState(next)}
-            onResetAll={(includeCloud) => {
-              clearAllIndexedDbData().then(async () => {
+            onUpdateProfile={profile => commitState({ ...state, profile })}
+            onReplaceState={next => commitState(next)}
+            onResetAll={includeCloud => {
+              Promise.all([clearAllIndexedDbData(), clearAllSpeakingAudioBlobs()]).then(async () => {
                 if (includeCloud && authUser) {
                   await deleteAllUserFirestoreData(authUser.uid);
                 }
@@ -423,47 +429,9 @@ export function App() {
             }}
           />
         );
-      case 'ielts-learning':
-        return (
-          <PhaseStatusPlaceholder
-            title="IELTS Learning (Chiến thuật & Kiến thức chuyên sâu)"
-            phaseLabel="Phase 3"
-            status="Pending Configuration"
-            description="Hướng dẫn chiến thuật từng dạng câu hỏi Reading, Listening, Writing Task 1–2 và Speaking Part 1–3."
-            plannedFeatures={[
-              'Chiến thuật Skimming/Scanning & T/F/NG',
-              'Nhận diện Distractor Listening',
-              'Cấu trúc Writing Task 1 (Charts/Maps/Process) & Task 2',
-            ]}
-            state={state}
-            onNavigate={handleNavigate}
-          />
-        );
-      case 'reading':
-      case 'listening':
-      case 'writing':
-      case 'speaking':
-      case 'practice-library':
-      case 'mock-tests':
-        return (
-          <PhaseStatusPlaceholder
-            title={`Phân hệ luyện tập: ${activeRoute.toUpperCase()}`}
-            phaseLabel="Phase 3"
-            status="Pending Configuration"
-            description="Môi trường luyện tập 4 kỹ năng IELTS và Mock Tests với bằng chứng trích dẫn chi tiết."
-            plannedFeatures={[
-              'Reading: Chia đôi màn hình, highlight, lưu từ kèm ngữ cảnh đoạn/câu, giải thích đáp án nhiễu',
-              'Listening: 4 Sections, audio player, phân loại 8 nhóm lỗi sai (không tự bịa timestamp)',
-              'Writing & Speaking: Lưu lịch sử từng lần nộp không ghi đè, thu âm lưu IndexedDB (tuân thủ Spark Plan)',
-            ]}
-            state={state}
-            onNavigate={handleNavigate}
-          />
-        );
       case 'error-bank':
       case 'review-center':
       case 'progress-analytics':
-      case 'study-history':
         return (
           <PhaseStatusPlaceholder
             title={`Phân hệ phân tích & ôn tập: ${activeRoute}`}
@@ -473,7 +441,7 @@ export function App() {
             plannedFeatures={[
               'AI Feedback Mode 1 (Firebase AI Logic Gemini Free Tier) + Mode 2 (External Gemini JSON Import)',
               'Error Bank liên kết ngược lại bài học English Foundation',
-              'Biểu đồ tiến bộ thực chất dựa trên kết quả làm bài & sửa lỗi',
+              'Biểu đồ tiến bộ thực chất dựa trên kết quả làm bài & sửa lỗi'
             ]}
             state={state}
             onNavigate={handleNavigate}

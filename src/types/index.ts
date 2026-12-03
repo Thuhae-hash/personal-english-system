@@ -99,7 +99,6 @@ export interface FoundationLesson {
   level: CefrLevel;
   title: string;
   estimatedMinutes: number;
-  /* 15-Part Required Structure */
   overview: string;
   objectives: string[];
   prerequisites: string[];
@@ -115,7 +114,6 @@ export interface FoundationLesson {
   answerSummaryNote: string;
   summary: string[];
   reviewQuestions: string[];
-  /* Quick Save Helpers */
   keyGrammarNote?: {
     topic: string;
     formula: string;
@@ -156,21 +154,11 @@ export interface LessonProgressRecord {
   lastStudiedAt: string;
 }
 
-export type VocabMasteryStatus =
-  | 'new'
-  | 'learning'
-  | 'review'
-  | 'familiar'
-  | 'mastered';
+export type VocabMasteryStatus = 'new' | 'learning' | 'review' | 'familiar' | 'mastered';
 
 export interface VocabReviewRecord {
   reviewedAt: string;
-  mode:
-    | 'flashcard'
-    | 'meaning'
-    | 'word_completion'
-    | 'collocation'
-    | 'sentence';
+  mode: 'flashcard' | 'meaning' | 'word_completion' | 'collocation' | 'sentence';
   correct: boolean;
 }
 
@@ -218,31 +206,15 @@ export interface GrammarNoteItem {
   updatedAt: string;
 }
 
-export type TaskCategory =
-  | 'core_learning'
-  | 'skill_practice'
-  | 'review_retention'
-  | 'assessment';
+export type TaskCategory = 'core_learning' | 'skill_practice' | 'review_retention' | 'assessment';
 export type TaskPriority = 'high' | 'medium' | 'normal';
-export type TaskStatus =
-  | 'pending'
-  | 'in_progress'
-  | 'completed'
-  | 'rescheduled'
-  | 'skipped';
+export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'rescheduled' | 'skipped';
 
 export interface DailyTask {
   id: string;
   title: string;
   category: TaskCategory;
-  relatedSkill:
-    | 'foundation'
-    | 'vocabulary'
-    | 'grammar'
-    | 'reading'
-    | 'listening'
-    | 'writing'
-    | 'speaking';
+  relatedSkill: 'foundation' | 'vocabulary' | 'grammar' | 'reading' | 'listening' | 'writing' | 'speaking';
   estimatedMinutes: number;
   actualMinutes: number;
   priority: TaskPriority;
@@ -254,7 +226,7 @@ export interface DailyTask {
 }
 
 export interface DailyPlanRecord {
-  dateKey: string; // YYYY-MM-DD
+  dateKey: string;
   availableMinutes: number;
   tasks: DailyTask[];
   generatedAt: string;
@@ -296,6 +268,14 @@ export interface AttemptRecord {
   createdAt: string;
   content: string;
   scoreLabel: string;
+  mode?: 'guided' | 'timed' | 'untimed' | 'mock_test';
+  durationSeconds?: number;
+  scorePct?: number;
+  wordCount?: number;
+  audioId?: string;
+  transcript?: string;
+  parentAttemptId?: string;
+  detailsJson?: string;
 }
 
 export interface AppDatabaseState {
@@ -309,4 +289,109 @@ export interface AppDatabaseState {
   attempts: AttemptRecord[];
   assessments: AssessmentRecord[];
   lastBackupAt?: string;
+}
+
+/* ========================
+   PHASE 3: IELTS CONTENT TYPES
+======================== */
+
+export type ReadingQuestionType =
+  | 'tfng'
+  | 'ynng'
+  | 'mcq'
+  | 'matching_headings'
+  | 'sentence_completion'
+  | 'short_answer';
+
+export interface ReadingQuestionItem {
+  id: string;
+  type: ReadingQuestionType;
+  prompt: string;
+  options?: string[];
+  correctAnswer: string;
+  acceptedAnswers?: string[];
+  paragraphNumber: number;
+  evidenceQuote: string;
+  questionKeywords: string;
+  passageParaphrase: string;
+  explanationVi: string;
+  distractorAnalysisVi: string;
+  relatedLessonId?: string;
+}
+
+export interface ReadingPassageItem {
+  id: string;
+  title: string;
+  examType: IeltsExamType;
+  level: CefrLevel;
+  topic: string;
+  recommendedMinutes: number;
+  sourceLabel: string;
+  paragraphs: string[];
+  questions: ReadingQuestionItem[];
+}
+
+export type ListeningQuestionType =
+  | 'form_completion'
+  | 'mcq'
+  | 'matching'
+  | 'note_completion'
+  | 'short_answer';
+
+export interface ListeningQuestionItem {
+  id: string;
+  type: ListeningQuestionType;
+  prompt: string;
+  options?: string[];
+  correctAnswer: string;
+  acceptedAnswers?: string[];
+  evidenceLineIndex: number;
+  signalWords: string;
+  paraphraseNote: string;
+  distractorNote: string;
+  explanationVi: string;
+  wrongOptionsReasonVi: string;
+}
+
+export interface ListeningPracticeItem {
+  id: string;
+  section: 1 | 2 | 3 | 4;
+  title: string;
+  level: CefrLevel;
+  topic: string;
+  sourceLabel: string;
+  contextIntroVi: string;
+  transcriptLines: { speaker: string; text: string }[];
+  questions: ListeningQuestionItem[];
+}
+
+export interface WritingPromptItem {
+  id: string;
+  task: 'Task 1' | 'Task 2';
+  examType: IeltsExamType;
+  category: string;
+  level: CefrLevel;
+  title: string;
+  promptText: string;
+  dataSummary?: string;
+  targetWords: number;
+  recommendedMinutes: number;
+  sourceLabel: string;
+  planningChecklistVi: string[];
+  usefulStructures: string[];
+  sampleOutlineVi: string[];
+}
+
+export interface SpeakingTopicItem {
+  id: string;
+  part: 'Part 1' | 'Part 2' | 'Part 3';
+  level: CefrLevel;
+  topic: string;
+  title: string;
+  prepSeconds: number;
+  speakSeconds: number;
+  questions: string[];
+  cueCardBullets?: string[];
+  usefulPhrases: string[];
+  strategyTipVi: string;
 }
